@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ledgerline Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap">
+<style>
+/* Layout: one ledger sheet (max 1100px): header, dataset bar, KPI strip, chart, AI analysis beside "ask the data", engine table, pipeline. */
+:root{
+  --bg:#F2F4F3; --surface:#FFFFFF; --sunken:#E9EDEC; --ink:#15222C; --muted:#56636E; --line:#D5DCDA;
+  --accent:#2B4C9B; --accent-ink:#FFFFFF; --accent-soft:#E4EAF7;
+  --ok:#1D774A; --ok-soft:#E1F1E8; --bad:#B0261D; --bad-soft:#FAE5E3; --warn:#8F5600; --warn-soft:#FBEFD9;
+  --bar:#B3C1E2; --bar-hi:#2B4C9B; --gm:#0C7C85;
+  --font-display:"Newsreader", Georgia, "Times New Roman", serif;
+  --font-body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1519; --surface:#151F26; --sunken:#1B2730; --ink:#E4EBEE; --muted:#9AA8B1; --line:#27343D;
+    --accent:#93AEF2; --accent-ink:#0E1519; --accent-soft:#1C2944;
+    --ok:#5DC18C; --ok-soft:#12301F; --bad:#F2887E; --bad-soft:#3A1916; --warn:#E5A64B; --warn-soft:#33240C;
+    --bar:#34497C; --bar-hi:#93AEF2; --gm:#4CC6CC; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1519; --surface:#151F26; --sunken:#1B2730; --ink:#E4EBEE; --muted:#9AA8B1; --line:#27343D;
+  --accent:#93AEF2; --accent-ink:#0E1519; --accent-soft:#1C2944;
+  --ok:#5DC18C; --ok-soft:#12301F; --bad:#F2887E; --bad-soft:#3A1916; --warn:#E5A64B; --warn-soft:#33240C;
+  --bar:#34497C; --bar-hi:#93AEF2; --gm:#4CC6CC; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.55}
+.wrap{max-width:1100px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:2.6rem;letter-spacing:-.01em}
+h2{font-size:1.3rem}
+h3{font-size:1.02rem;font-family:var(--font-body);font-weight:600}
+p{margin:0}
+a{color:var(--accent)}
+.eyebrow,.label{font-family:var(--font-mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mono,.num-cell{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.note{color:var(--muted);font-size:.86rem;max-width:68ch}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:18px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.brand{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1 1 460px}
+.lede{font-size:1.05rem;max-width:62ch}
+.by{display:flex;flex-direction:column;gap:6px;align-items:flex-start;font-size:.88rem;color:var(--muted)}
+.by strong{color:var(--ink);font-weight:600}
+
+/* pills and buttons */
+.pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:.74rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.info{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.btn{font:inherit;font-size:.9rem;font-weight:500;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:hover{filter:brightness(1.06)}
+.btn:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+.sr-only:focus-visible + label{outline:2px solid var(--accent);outline-offset:2px}
+
+/* dataset bar */
+.databar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px}
+.ds{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;min-width:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.msg{flex-basis:100%;font-size:.88rem;border-radius:8px;padding:10px 12px}
+.msg.bad{background:var(--bad-soft);color:var(--bad)}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}
+.msg ul{margin:6px 0 0;padding-left:18px}
+.msg textarea{width:100%;min-height:150px;margin-top:8px;font-family:var(--font-mono);font-size:.8rem;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi .value{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:1.65rem;font-weight:500;letter-spacing:-.01em}
+.kpi .sub{font-size:.82rem;color:var(--muted)}
+@media (max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* panels */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel-head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline;justify-content:space-between}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:880px){.two{grid-template-columns:minmax(0,1fr)}}
+
+/* chart */
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.key{display:inline-flex;align-items:center;gap:6px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;background:var(--bar)}
+.key i.line{height:3px;border-radius:2px;background:var(--gm)}
+.chart{overflow-x:auto}
+.chart svg{display:block;width:100%;min-width:560px;height:auto}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .axis{fill:var(--muted);font-family:var(--font-mono);font-size:11px}
+.chart .gm-axis{fill:var(--gm)}
+.chart .bar{fill:var(--bar)}
+.chart .bar.hi{fill:var(--bar-hi)}
+.chart .gm-line{fill:none;stroke:var(--gm);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.chart .gm-dot{fill:var(--surface);stroke:var(--gm);stroke-width:2}
+.chart .gm-dot.end{fill:var(--gm)}
+.chart .gm-label{fill:var(--gm);font-family:var(--font-mono);font-size:11.5px;font-weight:500;paint-order:stroke;stroke:var(--surface);stroke-width:4px}
+
+/* AI analysis */
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:.86rem;cursor:pointer;user-select:none}
+.switch input{width:16px;height:16px;accent-color:var(--bad)}
+.verdict{border-radius:8px;padding:10px 12px;font-size:.9rem;display:flex;gap:10px;align-items:flex-start}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.verdict.info{background:var(--sunken);color:var(--muted)}
+.verdict b{font-weight:600}
+.ai-section{display:flex;flex-direction:column;gap:10px}
+.ai-section + .ai-section{border-top:1px solid var(--line);padding-top:12px}
+.claim{display:flex;flex-direction:column;gap:4px}
+.claim p{max-width:68ch}
+.claim-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+mark.num{font-family:var(--font-mono);font-size:.92em;padding:0 3px;border-radius:4px;font-variant-numeric:tabular-nums}
+mark.num.ok{background:var(--ok-soft);color:var(--ok)}
+mark.num.bad{background:var(--bad-soft);color:var(--bad);text-decoration:line-through wavy}
+details.checks{font-size:.82rem;color:var(--muted)}
+details.checks summary{cursor:pointer;width:max-content;max-width:100%}
+details.checks ul{margin:6px 0 0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:3px}
+details.checks li{font-family:var(--font-mono);font-size:.78rem}
+details.checks li.bad{color:var(--bad)}
+details.checks li.ok{color:var(--ok)}
+
+/* ask */
+.ask{display:flex;gap:8px}
+.ask input{flex:1;min-width:0;font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:.8rem;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.answer{display:flex;flex-direction:column;gap:8px;background:var(--sunken);border-radius:8px;padding:12px}
+.answer .q{font-family:var(--font-mono);font-size:.76rem;color:var(--muted);overflow-wrap:anywhere}
+.answer table{font-size:.84rem}
+
+/* tables */
+.table-scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-family:var(--font-mono);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:.86rem}
+td .pill{margin-left:8px}
+tr.flag-low td{background:var(--bad-soft)}
+tr.flag-best td{background:var(--accent-soft)}
+
+/* pipeline */
+.pipeline{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;counter-reset:step}
+.pipeline li{counter-increment:step;border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;background:var(--bg);min-width:0}
+.pipeline li::before{content:counter(step);font-family:var(--font-mono);font-size:.74rem;color:var(--accent);font-weight:500}
+.pipeline li p{font-size:.86rem;color:var(--muted)}
+.pipeline li.live{border-color:var(--accent)}
+.pipeline li.live h3::after{content:"runs in this demo";margin-left:8px;font-family:var(--font-mono);font-size:.66rem;font-weight:500;color:var(--accent);background:var(--accent-soft);padding:1px 6px;border-radius:999px;vertical-align:2px;white-space:nowrap}
+@media (max-width:880px){.pipeline{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.pipeline{grid-template-columns:minmax(0,1fr)}}
+
+footer{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;color:var(--muted);font-size:.84rem;border-top:1px solid var(--line);padding-top:16px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+<style>body{margin:0}</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <span class="eyebrow">Prototype · AI financial analytics</span>
+      <h1>Ledgerline</h1>
+      <p class="lede">Numbers come from a tested analytics engine. The AI only explains them, and every number it writes is checked against the engine before anyone sees it.</p>
+    </div>
+    <div class="by">
+      <span>Built by <strong>Jordan A.</strong>, full-stack developer</span>
+      <a href="https://jordanlabs.my.id" target="_blank" rel="noopener">jordanlabs.my.id</a>
+      <span class="pill" id="testsPill">Running engine tests…</span>
+    </div>
+  </header>
+
+  <section class="databar" aria-label="Dataset">
+    <div class="ds">
+      <span class="label">Dataset</span>
+      <strong id="dsName">Larkspur Home Goods · FY2026</strong>
+      <span class="pill warn" id="dsChip">Fictional sample data</span>
+    </div>
+    <div class="actions">
+      <input type="file" id="csvFile" accept=".csv,text/csv" class="sr-only">
+      <label class="btn" for="csvFile">Upload a CSV</label>
+      <button class="btn ghost" type="button" id="copyCsv">Copy sample CSV</button>
+      <button class="btn ghost" type="button" id="resetSample" hidden>Back to sample</button>
+    </div>
+    <div class="msg" id="csvMsg" hidden></div>
+  </section>
+
+  <section class="kpis" id="kpis" aria-label="Key figures"></section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Revenue and gross margin by month</h2>
+      <div class="legend"><span class="key"><i></i>Revenue</span><span class="key"><i class="line"></i>Gross margin</span></div>
+    </div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <div class="two">
+    <section class="panel" id="aiPanel">
+      <div class="panel-head">
+        <h2>AI analysis</h2>
+        <label class="switch" id="simWrap"><input type="checkbox" id="simulate"> Simulate an AI mistake</label>
+      </div>
+      <p class="note" id="aiNote">Written by Claude from the engine's results for this sample and saved with the page. The checks run live in your browser each time it loads.</p>
+      <div class="verdict" id="verdict" role="status"></div>
+      <div id="aiBody"></div>
+    </section>
+
+    <section class="panel" id="askPanel">
+      <div class="panel-head"><h2>Ask the data</h2></div>
+      <form class="ask" id="askForm">
+        <label class="sr-only" for="q">Question</label>
+        <input id="q" type="text" placeholder="e.g. When did gross margin dip?" autocomplete="off">
+        <button class="btn" type="submit">Ask</button>
+      </form>
+      <div class="chips" id="chips"></div>
+      <div id="answer"></div>
+      <p class="note">Questions map to a fixed set of tested queries, so the AI never writes raw SQL against your data. In the production build the LLM picks the query; this prototype uses a simple keyword router in its place.</p>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Engine output</h2>
+      <span class="note">The only numbers the AI is allowed to quote</span>
+    </div>
+    <div class="table-scroll"><table id="table"></table></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>How the production build works</h2></div>
+    <ol class="pipeline">
+      <li class="live"><h3>Ingest and validate</h3><p>CSV, Excel or API. Bad rows are rejected with a clear message. Try uploading a file with a typo.</p></li>
+      <li class="live"><h3>Analytics engine</h3><p>Python and Pandas compute every metric. Each formula has unit tests.</p></li>
+      <li><h3>Store</h3><p>Results go to PostgreSQL or Supabase, so the API and the AI read the same numbers.</p></li>
+      <li><h3>AI explains</h3><p>Claude or OpenAI receives the computed results and returns JSON: summary, insights and recommendations, each citing the metric it quotes.</p></li>
+      <li class="live"><h3>Verify</h3><p>Every number in the AI text must match a cited engine value. Anything else is held for review.</p></li>
+      <li><h3>Serve</h3><p>FastAPI endpoints with typed schemas and generated docs, ready for the frontend team.</p></li>
+    </ol>
+    <p class="note">In this demo the engine and the verifier run in JavaScript in your browser, so it works without a server. The production engine is Python with the same formulas and tests.</p>
+  </section>
+
+  <footer>
+    <span>Prototype by Jordan A. for an AI financial analytics proposal.</span>
+    <span>Larkspur Home Goods is a fictional company. All figures are sample data.</span>
+  </footer>
+</div>
+
+<script>
+const SAMPLE_CSV = `month,revenue,cogs,payroll,marketing,rent
+2026-01,182400,103000,38000,12500,9800
+2026-02,175900,99800,38000,11900,9800
+2026-03,196300,110200,38500,13400,9800
+2026-04,203800,113900,39000,14100,10100
+2026-05,211500,117600,39000,15200,10100
+2026-06,207200,126900,39500,15800,10100
+2026-07,214600,129300,40000,19600,10400
+2026-08,221900,131200,40000,22800,10400
+2026-09,218300,125400,40500,23500,10400
+2026-10,236700,131800,41000,21200,10600
+2026-11,268400,146100,41500,24900,10600
+2026-12,301900,162700,42000,26300,10600`;
+const COLS = ['month','revenue','cogs','payroll','marketing','rent'];
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+/* ---------- validation ---------- */
+function parseCSV(text){
+  const errors = [], rows = [];
+  const lines = text.replace(/\r/g,'').split('\n').map(l => l.trim()).filter(Boolean);
+  if (lines.length < 2){ errors.push('The file needs a header row and at least one month of data.'); return {rows, errors}; }
+  const head = lines[0].split(',').map(h => h.trim().toLowerCase());
+  const missing = COLS.filter(c => !head.includes(c));
+  if (missing.length){ errors.push('Missing column' + (missing.length > 1 ? 's' : '') + ': ' + missing.join(', ') + '. Expected: ' + COLS.join(', ') + '.'); return {rows, errors}; }
+  const idx = Object.fromEntries(COLS.map(c => [c, head.indexOf(c)]));
+  lines.slice(1).forEach((line, i) => {
+    const cells = line.split(',').map(s => s.trim()), n = i + 2;
+    const month = cells[idx.month] || '';
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){ errors.push(`Row ${n}: month must look like 2026-01.`); return; }
+    const r = {month};
+    for (const c of COLS.slice(1)){
+      const v = Number(cells[idx[c]]);
+      if (cells[idx[c]] === undefined || cells[idx[c]] === '' || !Number.isFinite(v) || v < 0){ errors.push(`Row ${n}: ${c} must be a number of 0 or more.`); return; }
+      r[c] = v;
+    }
+    if (r.revenue <= 0){ errors.push(`Row ${n}: revenue must be above 0.`); return; }
+    rows.push(r);
+  });
+  rows.sort((a, b) => a.month.localeCompare(b.month));
+  const seen = new Set();
+  for (const r of rows){ if (seen.has(r.month)) errors.push(`Month ${r.month} appears more than once.`); seen.add(r.month); }
+  if (!errors.length && rows.length < 2) errors.push('Add at least two months so the engine can compare them.');
+  return {rows, errors};
+}
+
+/* ---------- analytics engine ---------- */
+const pct = (a, b) => b ? a / b * 100 : 0;
+const E = { gm:(rev,cogs) => pct(rev - cogs, rev), growth:(cur,prev) => pct(cur - prev, prev) };
+function analyze(rows){
+  const months = rows.map((r, i) => {
+    const opex = r.payroll + r.marketing + r.rent, gp = r.revenue - r.cogs, op = gp - opex, prev = rows[i - 1];
+    return {...r, opex, gp, op, gm:E.gm(r.revenue, r.cogs), om:pct(op, r.revenue), mkt:pct(r.marketing, r.revenue),
+      mom: prev ? E.growth(r.revenue, prev.revenue) : null,
+      short: MONTHS[+r.month.slice(5) - 1], label: MONTHS[+r.month.slice(5) - 1] + ' ' + r.month.slice(0, 4)};
+  });
+  const sum = k => months.reduce((a, m) => a + m[k], 0);
+  const T = {revenue:sum('revenue'), cogs:sum('cogs'), gp:sum('gp'), op:sum('op'), marketing:sum('marketing')};
+  T.gm = pct(T.gp, T.revenue); T.om = pct(T.op, T.revenue); T.mkt = pct(T.marketing, T.revenue);
+  const qmap = new Map();
+  for (const m of months){
+    const key = m.month.slice(0, 4) + '-Q' + (Math.floor((+m.month.slice(5) - 1) / 3) + 1);
+    if (!qmap.has(key)) qmap.set(key, []);
+    qmap.get(key).push(m);
+  }
+  const quarters = [...qmap].map(([key, ms]) => {
+    const rv = ms.reduce((a, m) => a + m.revenue, 0), gp = ms.reduce((a, m) => a + m.gp, 0),
+          op = ms.reduce((a, m) => a + m.op, 0), mk = ms.reduce((a, m) => a + m.marketing, 0);
+    return {key, q:key.slice(5), revenue:rv, gm:pct(gp, rv), om:pct(op, rv), mkt:pct(mk, rv), months:ms.length};
+  });
+  quarters.forEach((q, i) => { const p = quarters[i - 1]; q.growth = p ? E.growth(q.revenue, p.revenue) : null; });
+  return {months, totals:T, quarters};
+}
+
+/* ---------- metric lookup used by the verifier ---------- */
+function metric(A, id){
+  const [name, arg] = id.split('@');
+  const m = arg ? A.months.find(x => x.month === arg) : null;
+  const q = arg ? A.quarters.find(x => x.q === arg || x.key === arg) : null;
+  const T = A.totals;
+  const map = {
+    revenue_total:() => T.revenue, gross_margin_annual:() => T.gm, op_margin_annual:() => T.om,
+    revenue:() => m && m.revenue, gross_margin:() => m && m.gm, op_margin:() => m && m.om, mom_growth:() => m && m.mom,
+    q_growth:() => q && q.growth, mkt_share_q:() => q && q.mkt, op_margin_q:() => q && q.om
+  };
+  const v = map[name] ? map[name]() : undefined;
+  return (v === undefined || v === null || v === false || Number.isNaN(v)) ? null : v;
+}
+const LABELS = {revenue_total:'total revenue', gross_margin_annual:'annual gross margin', op_margin_annual:'annual operating margin',
+  revenue:'revenue', gross_margin:'gross margin', op_margin:'operating margin', mom_growth:'growth on previous month',
+  q_growth:'growth on previous quarter', mkt_share_q:'marketing share of revenue', op_margin_q:'operating margin'};
+function describe(id){
+  const [n, a] = id.split('@');
+  let s = LABELS[n] || n;
+  if (a) s += ', ' + (/^\d{4}-\d{2}$/.test(a) ? MONTHS[+a.slice(5) - 1] + ' ' + a.slice(0, 4) : a);
+  return s;
+}
+function fmtLike(sample, v){
+  let mm;
+  if ((mm = sample.match(/^\$\d+(?:\.(\d+))?M$/))) return '$' + (v / 1e6).toFixed(mm[1] ? mm[1].length : 0) + 'M';
+  if (/^\$\d{1,3}(?:,\d{3})*$/.test(sample)) return '$' + Math.round(v).toLocaleString('en-US');
+  if ((mm = sample.match(/^-?\d+(?:\.(\d+))?%$/))) return v.toFixed(mm[1] ? mm[1].length : 0) + '%';
+  return String(v);
+}
+
+/* ---------- verifier ---------- */
+const NUM_RE = /\$\d{1,3}(?:,\d{3})*(?:\.\d+)?M?|\d+(?:\.\d+)?%/g;
+function verify(item, A){
+  const checks = item.cites.map(c => {
+    const v = metric(A, c.metric), engine = v === null ? null : fmtLike(c.value, v);
+    return {...c, engine, ok: engine === c.value};
+  });
+  const tokens = item.text.match(NUM_RE) || [];
+  const uncited = tokens.filter(t => !item.cites.some(c => c.value === t));
+  return {checks, uncited, tokens, ok: checks.every(c => c.ok) && !uncited.length};
+}
+
+/* ---------- saved AI output (sample dataset only) ---------- */
+const AI_SAVED = {
+  summary: {text:'Revenue reached $2.64M in 2026 at a 43.2% gross margin and a 12.1% operating margin. Q4 was the strongest quarter, up 23.2% on Q3.',
+    cites:[{metric:'revenue_total', value:'$2.64M'}, {metric:'gross_margin_annual', value:'43.2%'}, {metric:'op_margin_annual', value:'12.1%'}, {metric:'q_growth@Q4', value:'23.2%'}]},
+  insights: [
+    {title:'Margin dip in June', text:'Gross margin fell from 44.4% in May to 38.8% in June as cost of goods rose faster than sales, and only recovered to 44.3% in October.',
+      cites:[{metric:'gross_margin@2026-05', value:'44.4%'}, {metric:'gross_margin@2026-06', value:'38.8%'}, {metric:'gross_margin@2026-10', value:'44.3%'}]},
+    {title:'Q3 marketing push', text:'Marketing rose to 10.1% of revenue in Q3, up from 7.2% in Q2, while operating margin fell to 7.8%.',
+      cites:[{metric:'mkt_share_q@Q3', value:'10.1%'}, {metric:'mkt_share_q@Q2', value:'7.2%'}, {metric:'op_margin_q@Q3', value:'7.8%'}]},
+    {title:'Strong December', text:'December was the best month: $301,900 in revenue, 12.5% above November, with a 20.0% operating margin.',
+      cites:[{metric:'revenue@2026-12', value:'$301,900'}, {metric:'mom_growth@2026-12', value:'12.5%'}, {metric:'op_margin@2026-12', value:'20.0%'}]}
+  ],
+  recommendations: [
+    {text:'Ask suppliers what changed in June and lock in current pricing for next year, while gross margin is back at 46.1%.',
+      cites:[{metric:'gross_margin@2026-12', value:'46.1%'}]},
+    {text:'Cap marketing near Q4’s 9.0% of revenue, which still delivered 23.2% growth on Q3.',
+      cites:[{metric:'mkt_share_q@Q4', value:'9.0%'}, {metric:'q_growth@Q4', value:'23.2%'}]}
+  ]
+};
+function aiWithMistake(){
+  const c = JSON.parse(JSON.stringify(AI_SAVED));
+  const it = c.insights[2];
+  it.text = it.text.replace('$301,900', '$318,400');
+  it.cites[0].value = '$318,400';
+  return c;
+}
+
+/* ---------- formatting helpers ---------- */
+const money = v => '$' + Math.round(v).toLocaleString('en-US');
+const moneyShort = v => v >= 1e6 ? '$' + (v / 1e6).toFixed(2) + 'M' : money(v);
+const axisMoney = v => v >= 1e6 ? '$' + (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? '$' + Math.round(v / 1e3) + 'k' : '$' + v;
+const pct1 = v => v.toFixed(1) + '%';
+const signed = v => (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+const $ = id => document.getElementById(id);
+
+/* ---------- engine tests (run in the browser) ---------- */
+function runTests(){
+  const A = analyze(parseCSV(SAMPLE_CSV).rows);
+  const tests = [
+    ['Gross margin of $200 revenue and $120 cost of goods is 40%', () => E.gm(200, 120) === 40],
+    ['Growth from 100 to 110 is 10%', () => Math.abs(E.growth(110, 100) - 10) < 1e-9],
+    ['Quarterly revenue adds up to the annual total', () => A.quarters.reduce((s, q) => s + q.revenue, 0) === A.totals.revenue],
+    ['$2,638,900 formats as $2.64M', () => fmtLike('$0.00M', 2638900) === '$2.64M'],
+    ['Verifier accepts a correct citation', () => verify({text:'Revenue was $2.64M.', cites:[{metric:'revenue_total', value:'$2.64M'}]}, A).ok],
+    ['Verifier rejects a wrong citation', () => !verify({text:'Revenue was $2.71M.', cites:[{metric:'revenue_total', value:'$2.71M'}]}, A).ok],
+    ['Verifier flags a number with no citation', () => !verify({text:'Margin was 51.0%.', cites:[]}, A).ok],
+    ['Validation rejects a negative revenue', () => parseCSV('month,revenue,cogs,payroll,marketing,rent\n2026-01,-5,1,1,1,1').errors.length > 0]
+  ];
+  const results = tests.map(([name, fn]) => { let ok = false; try { ok = !!fn(); } catch (e) { ok = false; } return {name, ok}; });
+  const passed = results.filter(r => r.ok).length;
+  const pill = $('testsPill');
+  pill.className = 'pill ' + (passed === results.length ? 'ok' : 'bad');
+  pill.textContent = `${passed}/${results.length} engine tests passed in your browser`;
+  pill.title = results.map(r => (r.ok ? '✓ ' : '✗ ') + r.name).join('\n');
+}
+
+/* ---------- state ---------- */
+const sampleRows = parseCSV(SAMPLE_CSV).rows;
+let state = {rows: sampleRows, isSample: true, name: 'Larkspur Home Goods · FY2026'};
+
+/* ---------- renderers ---------- */
+function renderKpis(A){
+  const T = A.totals, lastQ = A.quarters[A.quarters.length - 1], prevQ = A.quarters[A.quarters.length - 2];
+  const tiles = [
+    ['Revenue', moneyShort(T.revenue), `${A.months.length} months`],
+    ['Gross margin', pct1(T.gm), `Cost of goods ${moneyShort(T.cogs)}`],
+    ['Operating margin', pct1(T.om), `Operating income ${moneyShort(T.op)}`],
+    ['Latest quarter', lastQ && lastQ.growth !== null ? signed(lastQ.growth) : '—',
+      lastQ && prevQ ? `${lastQ.q} revenue vs ${prevQ.q}` : 'Needs two quarters of data']
+  ];
+  $('kpis').innerHTML = tiles.map(([l, v, s]) => `<div class="kpi"><span class="label">${esc(l)}</span><span class="value">${esc(v)}</span><span class="sub">${esc(s)}</span></div>`).join('');
+}
+
+function niceStep(raw){ const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+function renderChart(A){
+  const W = 760, H = 300, pl = 62, pr = 50, pt = 18, pb = 36, pw = W - pl - pr, ph = H - pt - pb, n = A.months.length;
+  const maxR = Math.max(...A.months.map(m => m.revenue)), step = niceStep(maxR / 4), top = Math.ceil(maxR / step) * step;
+  const gms = A.months.map(m => m.gm);
+  let lo = Math.floor((Math.min(...gms) - 1) / 5) * 5, hi = Math.ceil((Math.max(...gms) + 1) / 5) * 5;
+  if (hi - lo < 10) hi = lo + 10;
+  const x = i => pl + pw * (i + 0.5) / n, bw = Math.min(36, pw / n * 0.58);
+  const yR = v => pt + ph - (v / top) * ph, yG = v => pt + ph - ((v - lo) / (hi - lo)) * ph;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly revenue as bars with gross margin as a line">`;
+  for (let v = 0; v <= top + 1e-6; v += step)
+    s += `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${yR(v)}" y2="${yR(v)}"/><text class="axis" x="${pl - 8}" y="${yR(v) + 4}" text-anchor="end">${axisMoney(v)}</text>`;
+  for (let v = lo; v <= hi; v += 5)
+    s += `<text class="axis gm-axis" x="${W - pr + 8}" y="${yG(v) + 4}">${v}%</text>`;
+  const best = A.months.reduce((b, m, i) => m.revenue > A.months[b].revenue ? i : b, 0);
+  A.months.forEach((m, i) => {
+    s += `<rect class="bar${i === best ? ' hi' : ''}" x="${x(i) - bw / 2}" y="${yR(m.revenue)}" width="${bw}" height="${pt + ph - yR(m.revenue)}" rx="2"><title>${m.label}: ${money(m.revenue)}</title></rect>`;
+    s += `<text class="axis" x="${x(i)}" y="${H - pb + 18}" text-anchor="middle">${m.short}</text>`;
+  });
+  s += `<polyline class="gm-line" points="${A.months.map((m, i) => `${x(i)},${yG(m.gm)}`).join(' ')}"/>`;
+  A.months.forEach((m, i) => { s += `<circle class="gm-dot${i === n - 1 ? ' end' : ''}" cx="${x(i)}" cy="${yG(m.gm)}" r="${i === n - 1 ? 4.5 : 3}"><title>${m.label}: gross margin ${pct1(m.gm)}</title></circle>`; });
+  const lowI = A.months.reduce((b, m, i) => m.gm < A.months[b].gm ? i : b, 0);
+  s += `<text class="gm-label" x="${x(lowI)}" y="${yG(A.months[lowI].gm) + 19}" text-anchor="middle">${pct1(A.months[lowI].gm)}</text>`;
+  if (lowI !== n - 1) s += `<text class="gm-label" x="${x(n - 1)}" y="${yG(A.months[n - 1].gm) - 11}" text-anchor="middle">${pct1(A.months[n - 1].gm)}</text>`;
+  $('chart').innerHTML = s + '</svg>';
+}
+
+function claimHTML(item, res, title){
+  const html = esc(item.text).replace(NUM_RE, t => {
+    const c = res.checks.find(c => c.value === t), ok = !!(c && c.ok);
+    const tip = c ? (ok ? `Matches the engine: ${describe(c.metric)}` : `Engine says ${c.engine ?? 'no value'} for ${describe(c.metric)}`) : 'Not linked to any engine value';
+    return `<mark class="num ${ok ? 'ok' : 'bad'}" title="${esc(tip)}">${t}</mark>`;
+  });
+  const total = res.tokens.length, good = res.tokens.filter(t => res.checks.some(c => c.value === t && c.ok)).length;
+  const list = res.checks.map(c => `<li class="${c.ok ? 'ok' : 'bad'}">${c.ok ? '✓' : '✗'} ${esc(c.value)} · ${esc(describe(c.metric))} · engine ${esc(c.engine ?? 'n/a')}</li>`)
+    .concat(res.uncited.map(t => `<li class="bad">✗ ${esc(t)} · not linked to any engine value</li>`)).join('');
+  return `<div class="claim">
+    ${title ? `<div class="claim-head"><h3>${esc(title)}</h3><span class="pill ${res.ok ? 'ok' : 'bad'}">${res.ok ? 'verified' : 'held'}</span></div>` : ''}
+    <p>${html}</p>
+    <details class="checks"><summary>${good}/${total} numbers match the engine</summary><ul>${list}</ul></details>
+  </div>`;
+}
+
+function renderAI(A){
+  const body = $('aiBody'), verdict = $('verdict');
+  if (!state.isSample){
+    $('simWrap').hidden = true;
+    $('aiNote').hidden = true;
+    verdict.className = 'verdict info';
+    verdict.innerHTML = '<span>The saved AI analysis belongs to the sample dataset, so it is hidden for your file. In the production build the backend sends your engine results to the LLM and runs the same checks before anything is shown.</span>';
+    body.innerHTML = '';
+    return;
+  }
+  $('simWrap').hidden = false;
+  $('aiNote').hidden = false;
+  const ai = $('simulate').checked ? aiWithMistake() : AI_SAVED;
+  const all = [];
+  const sec = (label, items, titled) => `<div class="ai-section"><span class="label">${label}</span>${items.map(it => { const r = verify(it, A); all.push({it, r}); return claimHTML(it, r, titled ? it.title : null); }).join('')}</div>`;
+  body.innerHTML = sec('Summary', [ai.summary], false) + sec('Insights', ai.insights, true) + sec('Recommendations', ai.recommendations, false);
+  const tokens = all.reduce((a, x) => a + x.r.tokens.length, 0);
+  const bad = all.reduce((a, x) => a + x.r.checks.filter(c => !c.ok).length + x.r.uncited.length, 0);
+  if (!bad){
+    verdict.className = 'verdict ok';
+    verdict.innerHTML = `<span><b>${tokens} of ${tokens} numbers match the engine.</b> Cleared to show to the user.</span>`;
+  } else {
+    const wrong = all.flatMap(x => x.r.checks.filter(c => !c.ok)).map(c => `AI wrote ${esc(c.value)}, engine says ${esc(c.engine ?? 'n/a')} (${esc(describe(c.metric))})`).join('; ');
+    verdict.className = 'verdict bad';
+    verdict.innerHTML = `<span><b>${bad} of ${tokens} numbers do not match the engine.</b> ${wrong}. This response is held for review and never reaches the user.</span>`;
+  }
+}
+
+const QUERIES = [
+  {sig:'top_month(metric="revenue")', test:q => /(highest|best|top|most|biggest|peak)/.test(q) && !/(margin|marketing)/.test(q),
+    run:A => { const s = [...A.months].sort((a, b) => b.revenue - a.revenue); return {text:`${s[0].label} had the highest revenue: ${money(s[0].revenue)}.`, head:['Month','Revenue'], rows:s.slice(0, 3).map(m => [m.label, money(m.revenue)])}; }},
+  {sig:'top_month(metric="gross_margin")', test:q => /(highest|best|top|peak)/.test(q) && /margin/.test(q),
+    run:A => { const s = [...A.months].sort((a, b) => b.gm - a.gm); return {text:`${s[0].label} had the highest gross margin: ${pct1(s[0].gm)}.`, head:['Month','Gross margin'], rows:s.slice(0, 3).map(m => [m.label, pct1(m.gm)])}; }},
+  {sig:'bottom_month(metric="gross_margin")', test:q => /(lowest|worst|weakest|dip|drop|fell|fall|low)/.test(q) && /margin/.test(q),
+    run:A => { const s = [...A.months].sort((a, b) => a.gm - b.gm); return {text:`Gross margin was lowest in ${s[0].label} at ${pct1(s[0].gm)}, against ${pct1(A.totals.gm)} for the full period.`, head:['Month','Gross margin'], rows:s.slice(0, 3).map(m => [m.label, pct1(m.gm)])}; }},
+  {sig:'by_quarter(metric="marketing_share")', test:q => /(marketing|\bads?\b|advertis)/.test(q),
+    run:A => ({text:`Marketing averaged ${pct1(A.totals.mkt)} of revenue. By quarter:`, head:['Quarter','Marketing share','Operating margin'], rows:A.quarters.map(q => [q.key, pct1(q.mkt), pct1(q.om)])})},
+  {sig:'by_month(metric="operating_margin")', test:q => /(operating|profit|ebit)/.test(q),
+    run:A => { const s = [...A.months].sort((a, b) => b.om - a.om); return {text:`Operating margin ranged from ${pct1(s[s.length - 1].om)} (${s[s.length - 1].label}) to ${pct1(s[0].om)} (${s[0].label}).`, head:['Month','Operating margin'], rows:A.months.map(m => [m.label, pct1(m.om)])}; }},
+  {sig:'by_quarter(metric="revenue")', test:q => /(quarter|\bq[1-4]\b|grow)/.test(q),
+    run:A => ({text:'Revenue by quarter, with growth on the previous quarter:', head:['Quarter','Revenue','Growth'], rows:A.quarters.map(q => [q.key, money(q.revenue), q.growth === null ? '—' : signed(q.growth)])})},
+  {sig:'totals(metric="margins")', test:q => /margin/.test(q),
+    run:A => ({text:`For the full period, gross margin was ${pct1(A.totals.gm)} and operating margin was ${pct1(A.totals.om)}.`, head:['Measure','Value'], rows:[['Gross margin', pct1(A.totals.gm)], ['Operating margin', pct1(A.totals.om)]]})},
+  {sig:'totals(metric="revenue")', test:q => /(total|revenue|sales|year|income)/.test(q),
+    run:A => ({text:`Total revenue was ${money(A.totals.revenue)} over ${A.months.length} months.`, head:['Measure','Value'], rows:[['Revenue', money(A.totals.revenue)], ['Cost of goods', money(A.totals.cogs)], ['Operating income', money(A.totals.op)]]})}
+];
+const SUGGEST = ['Which month had the highest revenue?', 'When did gross margin dip?', 'How did marketing spend change by quarter?', 'What was the operating margin each month?', 'How did revenue grow by quarter?'];
+
+function ask(question){
+  const A = analyze(state.rows), q = question.toLowerCase().trim(), out = $('answer');
+  if (!q){ out.innerHTML = ''; return; }
+  const hit = QUERIES.find(x => x.test(q));
+  if (!hit){
+    out.innerHTML = `<div class="answer"><span class="q">No matching query</span><p>That question is outside the queries this prototype knows. Try one of the suggestions above.</p></div>`;
+    return;
+  }
+  const r = hit.run(A);
+  out.innerHTML = `<div class="answer"><span class="q">Query used: ${esc(hit.sig)}</span><p>${esc(r.text)}</p>
+    <div class="table-scroll"><table><thead><tr>${r.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+    <tbody>${r.rows.map(row => `<tr>${row.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+}
+
+function renderTable(A){
+  const best = A.months.reduce((b, m) => m.revenue > b.revenue ? m : b, A.months[0]);
+  const low = A.months.reduce((b, m) => m.gm < b.gm ? m : b, A.months[0]);
+  const head = ['Month','Revenue','Cost of goods','Gross margin','Operating margin','Marketing share','Growth vs prior month'];
+  $('table').innerHTML = `<thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>` +
+    A.months.map(m => {
+      const tag = m === best ? '<span class="pill info">best month</span>' : m === low ? '<span class="pill bad">lowest margin</span>' : '';
+      const cls = m === best ? 'flag-best' : m === low ? 'flag-low' : '';
+      return `<tr class="${cls}"><td>${m.label}${tag}</td><td>${money(m.revenue)}</td><td>${money(m.cogs)}</td><td>${pct1(m.gm)}</td><td>${pct1(m.om)}</td><td>${pct1(m.mkt)}</td><td>${m.mom === null ? '—' : signed(m.mom)}</td></tr>`;
+    }).join('') +
+    `<tr><td><strong>Total</strong></td><td>${money(A.totals.revenue)}</td><td>${money(A.totals.cogs)}</td><td>${pct1(A.totals.gm)}</td><td>${pct1(A.totals.om)}</td><td>${pct1(A.totals.mkt)}</td><td></td></tr></tbody>`;
+}
+
+function render(){
+  const A = analyze(state.rows);
+  $('dsName').textContent = state.name;
+  const chip = $('dsChip');
+  chip.textContent = state.isSample ? 'Fictional sample data' : 'Your file · stays in this browser';
+  chip.className = 'pill ' + (state.isSample ? 'warn' : 'info');
+  $('resetSample').hidden = state.isSample;
+  renderKpis(A); renderChart(A); renderAI(A); renderTable(A);
+  const qv = $('q').value; if (qv) ask(qv);
+}
+
+/* ---------- events ---------- */
+function showMsg(kind, html){ const m = $('csvMsg'); m.className = 'msg ' + kind; m.innerHTML = html; m.hidden = false; }
+$('csvFile').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const {rows, errors} = parseCSV(String(reader.result));
+    if (errors.length){
+      showMsg('bad', `<strong>The engine rejected ${esc(f.name)}.</strong> Fix these rows and upload it again:<ul>${errors.slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`);
+    } else {
+      state = {rows, isSample: false, name: f.name};
+      showMsg('ok', `Loaded ${rows.length} months from ${esc(f.name)}. Every figure below was recomputed by the engine.`);
+      render();
+    }
+    e.target.value = '';
+  };
+  reader.onerror = () => showMsg('bad', 'The file could not be read. Save it as a plain CSV and try again.');
+  reader.readAsText(f);
+});
+$('resetSample').addEventListener('click', () => { state = {rows: sampleRows, isSample: true, name: 'Larkspur Home Goods · FY2026'}; $('csvMsg').hidden = true; render(); });
+$('copyCsv').addEventListener('click', () => {
+  const fallback = () => { showMsg('ok', `Copy this sample, edit it in a spreadsheet, save it as CSV and upload it:<textarea id="csvText" readonly>${esc(SAMPLE_CSV)}</textarea>`); const t = $('csvText'); t.focus(); t.select(); };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(SAMPLE_CSV).then(() => showMsg('ok', 'Sample CSV copied. Paste it into a spreadsheet, change a few numbers, save it as CSV and upload it.')).catch(fallback);
+  } else fallback();
+});
+$('simulate').addEventListener('change', () => renderAI(analyze(state.rows)));
+$('askForm').addEventListener('submit', e => { e.preventDefault(); ask($('q').value); });
+$('chips').innerHTML = SUGGEST.map(s => `<button type="button" class="chip">${esc(s)}</button>`).join('');
+$('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; $('q').value = b.textContent; ask(b.textContent); });
+
+runTests();
+$('q').value = SUGGEST[1];
+render();
+</script>
+
+</body>
+</html>
